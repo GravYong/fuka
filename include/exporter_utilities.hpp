@@ -600,6 +600,7 @@ struct basis_transform_spherical_tofrom_cart {
   matrix_t Jac_dSph_dCart;
   matrix_t Jac_dCart_dSph;
 
+  static constexpr double eps_ = 1e-14;  // guard for coordinate singularities
   double r_{0.};
   double theta_{0.};
   double phi_{0.};
@@ -655,15 +656,15 @@ struct basis_transform_spherical_tofrom_cart {
     using std::sqrt;
     const double rsq = x * x + y * y + z * z;
     r_ = sqrt(rsq);
-    if (std::fabs(r_) < 1e-12) {
-      r_ = 1e-12;
-      theta_ = 1e-12;
-      phi_ = 1e-12;
-    } else if (std::fabs(x) < 1e-12 && std::fabs(y) < 1e-12) {
-      theta_ = 1e-12;
-      phi_ = 1e-12;
+    if (std::fabs(r_) < eps_) {
+      r_ = eps_;
+      theta_ = eps_;
+      phi_ = 0.0;
+    } else if (std::fabs(x) < eps_ && std::fabs(y) < eps_) {
+      theta_ = eps_;
+      phi_ = 0.0;
     } else {
-      theta_ = acos(z / r_);  //theta (angle from Z to xy plane)
+      theta_ = acos(z / r_);  // theta (angle from Z to xy plane)
       phi_ = atan2(y, x);     // phi (angle from x to y axis)
     }
     set__Jacobians();
@@ -745,6 +746,17 @@ struct basis_transform_spherical_tofrom_cart {
       }
     }
     return res_matrixDD;
+  }
+
+  vector_t vectorU__cart_to_sph(const vector_t& V__cart) const {
+    vector_t res_vectorU;
+    for (int iSph = 0; iSph < dim; ++iSph) {
+      res_vectorU[iSph] = 0.;
+      for (int iCart = 0; iCart < dim; ++iCart) {
+        res_vectorU[iSph] += Jac_dSph_dCart[iSph][iCart] * V__cart[iCart];
+      }
+    }
+    return res_vectorU;
   }
 
   double get_r() const { return r_; }
